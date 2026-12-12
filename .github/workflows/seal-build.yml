@@ -1,0 +1,97 @@
+# Sealed build of Spring Framework 5.1.2.RELEASE (spring-webmvc artifact).
+# Upstream has no GitHub Actions CI at this tag (it built on Bamboo), so this
+# workflow is authored from the project's own Gradle build: the Gradle 4.10.2
+# wrapper on JDK 8, `./gradlew :<module>:jar` for the artifact and
+# `./gradlew :<module>:test` for the suites.
+name: seal-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      test-filter:
+        description: "Space/comma separated test class patterns; empty runs the full suites"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_ARGS: >-
+    --no-daemon --console=plain --stacktrace
+    -Dorg.gradle.parallel=false
+    -Dorg.gradle.jvmargs=-Xmx3g
+    -PtestGroups=performance,long_running
+  LC_ALL: C.UTF-8
+  LANG: C.UTF-8
+
+jobs:
+  build:
+    name: jar spring-webmvc
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+          cache: gradle
+      - name: Prepare build environment
+        run: bash .github/scripts/seal-prepare.sh
+      - name: Build jar
+        run: ./gradlew $GRADLE_ARGS :spring-webmvc:jar
+      - name: List jar
+        run: ls -la spring-webmvc/build/libs/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spring-webmvc-jar
+          path: spring-webmvc/build/libs/spring-webmvc-5.1.2.RELEASE.jar
+          if-no-files-found: error
+
+  test:
+    name: test ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        # The modules whose sources the security fixes for this release line touch.
+        module:
+          - spring-webmvc
+          - spring-web
+          - spring-webflux
+          - spring-websocket
+          - spring-messaging
+          - spring-beans
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+          cache: gradle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare build environment
+        run: bash .github/scripts/seal-prepare.sh
+      - name: Test ${{ matrix.module }}
+        env:
+          SEAL_TEST_FILTER: ${{ inputs.test-filter }}
+        run: |
+          set -o pipefail
+          ./gradlew $GRADLE_ARGS :${{ matrix.module }}:test --continue 2>&1 | tee /tmp/test.log
+      - name: Test summary and skipped-test reasons
+        if: ${{ !cancelled() }}
+        run: |
+          python3 .github/scripts/seal_skip_reasons.py .
+          grep "TEST SUMMARY" /tmp/test.log || echo "no TEST SUMMARY lines"
+          grep "TEST SUMMARY" /tmp/test.log | awk '{
+            for (i = 2; i <= NF; i++) {
+              if ($i == "tests,")   t += $(i-1);
+              if ($i == "passed,")  p += $(i-1);
+              if ($i == "failed,")  f += $(i-1);
+              if ($i == "skipped")  s += $(i-1);
+            }
+          } END { printf "GRAND TOTAL ${{ matrix.module }}: %d tests, %d passed, %d failed, %d skipped\n", t, p, f, s }'
