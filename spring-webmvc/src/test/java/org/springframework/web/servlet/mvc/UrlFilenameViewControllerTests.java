@@ -18,11 +18,13 @@ package org.springframework.web.servlet.mvc;
 
 import org.junit.Test;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.test.MockHttpServletRequest;
 import org.springframework.mock.web.test.MockHttpServletResponse;
 import org.springframework.ui.ModelMap;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.util.PathMatcher;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.DispatcherServlet;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.ModelAndView;
@@ -30,6 +32,7 @@ import org.springframework.web.servlet.ModelAndView;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * @author Juergen Hoeller
@@ -188,6 +191,34 @@ public class UrlFilenameViewControllerTests {
 		assertEquals("index", mv.getViewName());
 		assertEquals(1, mv.getModel().size());
 		assertEquals("value", mv.getModel().get("name"));
+	}
+
+	@Test  // CVE-2026-47887
+	public void withRedirectPrefix() throws Exception {
+		UrlFilenameViewController ctrl = new UrlFilenameViewController();
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/redirect:index");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		try {
+			ctrl.handleRequest(request, response);
+			fail("Expected ResponseStatusException for redirect: view name");
+		}
+		catch (ResponseStatusException ex) {
+			assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+		}
+	}
+
+	@Test  // CVE-2026-47887
+	public void withForwardPrefix() throws Exception {
+		UrlFilenameViewController ctrl = new UrlFilenameViewController();
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/forward:index");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		try {
+			ctrl.handleRequest(request, response);
+			fail("Expected ResponseStatusException for forward: view name");
+		}
+		catch (ResponseStatusException ex) {
+			assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+		}
 	}
 
 	private void exposePathInMapping(MockHttpServletRequest request, String mapping) {
