@@ -339,6 +339,57 @@ public class ResourceHttpRequestHandlerTests {
 		testInvalidPath("%2F%2F%2E%2E%2F%2F%2E%2E" + secretPath, handler);
 	}
 
+	@Test  // CVE-2026-41843
+	public void testInvalidPathWithCaseInsensitiveProtectedDirectory() throws Exception {
+
+		// Use mock ResourceResolver: i.e. we're only testing upfront validations...
+
+		Resource resource = mock(Resource.class);
+		when(resource.getFilename()).thenThrow(new AssertionError("Resource should not be resolved"));
+		when(resource.getInputStream()).thenThrow(new AssertionError("Resource should not be resolved"));
+		ResourceResolver resolver = mock(ResourceResolver.class);
+		when(resolver.resolveResource(any(), any(), any(), any())).thenReturn(resource);
+
+		ResourceHttpRequestHandler handler = new ResourceHttpRequestHandler();
+		handler.setLocations(Collections.singletonList(new ClassPathResource("test/", getClass())));
+		handler.setResourceResolvers(Collections.singletonList(resolver));
+		handler.setServletContext(new TestServletContext());
+		handler.afterPropertiesSet();
+
+		// On case-insensitive file systems these reach the same files as "WEB-INF" / "META-INF"
+		testInvalidPath("web-inf/web.xml", handler);
+		testInvalidPath("/web-inf/web.xml", handler);
+		testInvalidPath("Web-Inf/web.xml", handler);
+		testInvalidPath("meta-inf/MANIFEST.MF", handler);
+		testInvalidPath("/Meta-Inf/MANIFEST.MF", handler);
+
+		// ... and encoded variants
+		testInvalidPath("%77eb-inf/web.xml", handler);
+		testInvalidPath("%6Deta-inf/MANIFEST.MF", handler);
+
+		assertTrue(handler.isInvalidPath("web-inf/web.xml"));
+		assertTrue(handler.isInvalidPath("WeB-InF/web.xml"));
+		assertTrue(handler.isInvalidPath("meta-inf/MANIFEST.MF"));
+		assertTrue(handler.isInvalidPath("MeTa-InF/MANIFEST.MF"));
+	}
+
+	@Test  // CVE-2026-41843
+	public void doNotServeProtectedDirectoryInDifferentCase() throws Exception {
+		Resource location = new ClassPathResource("test/", getClass());
+		assertTrue("web-inf/secret.txt doesn't actually exist as a relative path",
+				location.createRelative("web-inf/secret.txt").exists());
+
+		// The lower case directory exists under the location, but must never be served
+		this.request.setAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE, "web-inf/secret.txt");
+		this.handler.handleRequest(this.request, this.response);
+		assertEquals(HttpStatus.NOT_FOUND.value(), this.response.getStatus());
+
+		this.request.setAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE, "%77eb-inf/secret.txt");
+		this.response = new MockHttpServletResponse();
+		this.handler.handleRequest(this.request, this.response);
+		assertEquals(HttpStatus.NOT_FOUND.value(), this.response.getStatus());
+	}
+
 	private void testInvalidPath(String requestPath, ResourceHttpRequestHandler handler) throws Exception {
 		this.request.setAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE, requestPath);
 		this.response = new MockHttpServletResponse();
