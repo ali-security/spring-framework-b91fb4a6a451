@@ -23,7 +23,6 @@ import javax.servlet.jsp.tagext.BodyTag;
 
 import org.springframework.lang.Nullable;
 import org.springframework.util.Assert;
-import org.springframework.web.util.JavaScriptUtils;
 
 /**
  * The {@code <escapeBody>} tag is used to escape its enclosed body content,
@@ -110,7 +109,7 @@ public class EscapeBodyTag extends HtmlEscapingAwareTag implements BodyTag {
 			String content = readBodyContent();
 			// HTML and/or JavaScript escape, if demanded
 			content = htmlEscape(content);
-			content = (this.javaScriptEscape ? JavaScriptUtils.javaScriptEscape(content) : content);
+			content = (this.javaScriptEscape ? javaScriptEscape(content) : content);
 			writeBodyContent(content);
 		}
 		catch (IOException ex) {

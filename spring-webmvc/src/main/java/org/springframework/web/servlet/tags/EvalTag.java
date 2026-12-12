@@ -35,7 +35,6 @@ import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.expression.spel.support.StandardTypeConverter;
 import org.springframework.lang.Nullable;
 import org.springframework.util.ObjectUtils;
-import org.springframework.web.util.JavaScriptUtils;
 import org.springframework.web.util.TagUtils;
 
 /**
@@ -176,7 +175,7 @@ public class EvalTag extends HtmlEscapingAwareTag {
 						this.expression.getValue(evaluationContext, String.class) : null);
 				result = ObjectUtils.getDisplayString(result);
 				result = htmlEscape(result);
-				result = (this.javaScriptEscape ? JavaScriptUtils.javaScriptEscape(result) : result);
+				result = (this.javaScriptEscape ? javaScriptEscape(result) : result);
 				this.pageContext.getOut().print(result);
 			}
 			catch (IOException ex) {

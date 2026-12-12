@@ -115,6 +115,18 @@ public class EvalTagTests extends AbstractTagTests {
 	}
 
 	@Test
+	public void printJavaScriptEscapedTemplateLiteralChars() throws Exception {
+		tag.setExpression("'`$x`'");
+		tag.setJavaScriptEscape(true);
+		int action = tag.doStartTag();
+		assertEquals(Tag.EVAL_BODY_INCLUDE, action);
+		action = tag.doEndTag();
+		assertEquals(Tag.EVAL_PAGE, action);
+		assertEquals("\\u0060\\u0024x\\u0060",
+				((MockHttpServletResponse) context.getResponse()).getContentAsString());
+	}
+
+	@Test
 	public void setFormattedScopedAttributeResult() throws Exception {
 		tag.setExpression("bean.formattable");
 		tag.setVar("foo");

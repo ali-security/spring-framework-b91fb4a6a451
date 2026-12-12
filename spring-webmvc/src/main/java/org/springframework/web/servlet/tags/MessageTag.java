@@ -30,7 +30,6 @@ import org.springframework.context.NoSuchMessageException;
 import org.springframework.lang.Nullable;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
-import org.springframework.web.util.JavaScriptUtils;
 import org.springframework.web.util.TagUtils;
 
 /**
@@ -274,7 +273,7 @@ public class MessageTag extends HtmlEscapingAwareTag implements ArgumentAware {
 
 			// HTML and/or JavaScript escape, if demanded.
 			msg = htmlEscape(msg);
-			msg = this.javaScriptEscape ? JavaScriptUtils.javaScriptEscape(msg) : msg;
+			msg = this.javaScriptEscape ? javaScriptEscape(msg) : msg;
 
 			// Expose as variable, if demanded, else write to the page.
 			if (this.var != null) {

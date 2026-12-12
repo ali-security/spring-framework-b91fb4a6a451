@@ -20,6 +20,7 @@ import javax.servlet.jsp.JspException;
 
 import org.springframework.lang.Nullable;
 import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.JavaScriptUtils;
 
 /**
  * Superclass for tags that output content that might get HTML-escaped.
@@ -111,6 +112,34 @@ public abstract class HtmlEscapingAwareTag extends RequestContextAwareTag {
 			}
 		}
 		return out;
+	}
+
+	/**
+	 * JavaScript-escape the given String via {@link JavaScriptUtils#javaScriptEscape(String)},
+	 * additionally escaping backticks and dollar signs so that the result is also safe
+	 * for use within JavaScript template literals.
+	 * @param content the String to escape
+	 * @return the escaped String
+	 */
+	static String javaScriptEscape(String content) {
+		String out = JavaScriptUtils.javaScriptEscape(content);
+		if (out.indexOf('`') == -1 && out.indexOf('$') == -1) {
+			return out;
+		}
+		StringBuilder filtered = new StringBuilder(out.length() + 16);
+		for (int i = 0; i < out.length(); i++) {
+			char c = out.charAt(i);
+			if (c == '`') {
+				filtered.append("\\u0060");
+			}
+			else if (c == '$') {
+				filtered.append("\\u0024");
+			}
+			else {
+				filtered.append(c);
+			}
+		}
+		return filtered.toString();
 	}
 
 }
