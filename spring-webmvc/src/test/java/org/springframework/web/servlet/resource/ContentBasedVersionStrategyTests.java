@@ -64,6 +64,15 @@ public class ContentBasedVersionStrategyTests {
 	}
 
 	@Test
+	public void removeVersionOnlyOnce() {
+		String hash = "sha";
+		String file = "font-awesome/css%s%s/font-awesome.min%s%s.css";
+
+		assertEquals(String.format(file, "-", hash, "", ""),
+				this.versionStrategy.removeVersion(String.format(file, "-", hash, "-", hash), hash));
+	}
+
+	@Test
 	public void getResourceVersion() throws IOException {
 		Resource expected = new ClassPathResource("test/bar.css", getClass());
 		String hash = DigestUtils.md5DigestAsHex(FileCopyUtils.copyToByteArray(expected.getInputStream()));

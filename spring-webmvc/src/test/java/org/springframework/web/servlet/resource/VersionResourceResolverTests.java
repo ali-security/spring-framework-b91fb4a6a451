@@ -156,6 +156,58 @@ public class VersionResourceResolverTests {
 	}
 
 	@Test
+	public void resolveResourceRemovesVersionOnlyOnce() throws Exception {
+		String versionFile = "css/.-sha./.-sha./secret-sha.css";
+		String file = "css/.-sha./.-sha./secret.css";
+		given(this.chain.resolveResource(null, versionFile, this.locations)).willReturn(null);
+		given(this.chain.resolveResource(null, file, this.locations)).willReturn(null);
+
+		this.resolver.setStrategyMap(Collections.singletonMap("/**", new ContentVersionStrategy()));
+		Resource actual = this.resolver.resolveResourceInternal(null, versionFile, this.locations, this.chain);
+		assertNull(actual);
+		verify(this.chain, times(1)).resolveResource(null, versionFile, this.locations);
+		verify(this.chain, times(1)).resolveResource(null, file, this.locations);
+		verifyNoMoreInteractions(this.chain);
+	}
+
+	@Test
+	public void resolveResourceWithTraversalAfterVersionRemoved() throws Exception {
+		// "../secret" once "-sha" is removed
+		testResolveResourceWithInvalidPathAfterVersionRemoved(".-sha./secret");
+	}
+
+	@Test
+	public void resolveResourceWithEncodedTraversalAfterVersionRemoved() throws Exception {
+		// "a-sha.b/%2e%2e/%2e%2e/secret" once "-sha" is removed
+		testResolveResourceWithInvalidPathAfterVersionRemoved("a-sha.b/%2e%2e/%2e%2-shae/secret");
+	}
+
+	@Test
+	public void resolveResourceWithWebInfAfterVersionRemoved() throws Exception {
+		// "a-sha.b/WEB-INF/web" once "-sha" is removed
+		testResolveResourceWithInvalidPathAfterVersionRemoved("a-sha.b/WEB-I-shaNF/web");
+		// "a-sha.b/META-INF/MANIFEST" once "-sha" is removed
+		testResolveResourceWithInvalidPathAfterVersionRemoved("a-sha.b/META-I-shaNF/MANIFEST");
+	}
+
+	@Test
+	public void resolveResourceWithUrlAfterVersionRemoved() throws Exception {
+		// "file:-sha./etc:/passwd" once "-sha" is removed
+		testResolveResourceWithInvalidPathAfterVersionRemoved("file:-sha./etc:-sha/passwd");
+	}
+
+	private void testResolveResourceWithInvalidPathAfterVersionRemoved(String requestPath) {
+		ResourceResolverChain chain = mock(ResourceResolverChain.class);
+		given(chain.resolveResource(null, requestPath, this.locations)).willReturn(null);
+
+		this.resolver.setStrategyMap(Collections.singletonMap("/**", new ContentVersionStrategy()));
+		Resource actual = this.resolver.resolveResourceInternal(null, requestPath, this.locations, chain);
+		assertNull(actual);
+		verify(chain, times(1)).resolveResource(null, requestPath, this.locations);
+		verifyNoMoreInteractions(chain);
+	}
+
+	@Test
 	public void getStrategyForPath() throws Exception {
 		Map<String, VersionStrategy> strategies = new HashMap<>();
 		VersionStrategy jsStrategy = mock(VersionStrategy.class);
