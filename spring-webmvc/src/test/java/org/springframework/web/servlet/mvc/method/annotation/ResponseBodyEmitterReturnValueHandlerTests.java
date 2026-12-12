@@ -220,6 +220,25 @@ public class ResponseBodyEmitterReturnValueHandlerTests {
 	}
 
 	@Test
+	public void sseEmitterWithMultiLineStringData() throws Exception {
+		MethodParameter type = on(TestController.class).resolveReturnType(SseEmitter.class);
+		SseEmitter emitter = new SseEmitter();
+		this.handler.handleReturnValue(emitter, type, this.mavContainer, this.webRequest);
+
+		emitter.send(SseEmitter.event().comment("a\rb\r\nc").data("foo\nevent:evil\rid:666\r\n\r\ndata:bar"));
+
+		assertEquals(":a\n" +
+						":b\n" +
+						":c\n" +
+						"data:foo\n" +
+						"data:event:evil\n" +
+						"data:id:666\n" +
+						"data:\n" +
+						"data:data:bar\n" +
+						"\n", this.response.getContentAsString());
+	}
+
+	@Test
 	public void responseBodyFlux() throws Exception {
 
 		this.request.addHeader("Accept", "text/event-stream");
@@ -238,6 +257,23 @@ public class ResponseBodyEmitterReturnValueHandlerTests {
 		processor.onComplete();
 
 		assertEquals("data:foo\n\ndata:bar\n\ndata:baz\n\n", this.response.getContentAsString());
+	}
+
+	@Test
+	public void responseBodyFluxWithMultiLineStringData() throws Exception {
+
+		this.request.addHeader("Accept", "text/event-stream");
+
+		MethodParameter type = on(TestController.class).resolveReturnType(Flux.class, String.class);
+		EmitterProcessor<String> processor = EmitterProcessor.create();
+		this.handler.handleReturnValue(processor, type, this.mavContainer, this.webRequest);
+
+		processor.onNext("foo\r\nevent:injected\r\n\r\ndata:evil");
+		processor.onNext("bar\nid:666\rretry:1");
+		processor.onComplete();
+
+		assertEquals("data:foo\ndata:event:injected\ndata:\ndata:data:evil\n\n" +
+				"data:bar\ndata:id:666\ndata:retry:1\n\n", this.response.getContentAsString());
 	}
 
 	@Test

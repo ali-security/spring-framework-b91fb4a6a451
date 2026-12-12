@@ -26,6 +26,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.lang.Nullable;
+import org.springframework.util.Assert;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 
@@ -197,17 +198,18 @@ public class SseEmitter extends ResponseBodyEmitter {
 
 		private final Set<DataWithMediaType> dataToSend = new LinkedHashSet<>(4);
 
-		@Nullable
-		private StringBuilder sb;
+		private final StringBuilder sb = new StringBuilder();
 
 		@Override
 		public SseEventBuilder id(String id) {
+			checkEvent(id);
 			append("id:").append(id).append("\n");
 			return this;
 		}
 
 		@Override
 		public SseEventBuilder name(String name) {
+			checkEvent(name);
 			append("event:").append(name).append("\n");
 			return this;
 		}
@@ -220,7 +222,9 @@ public class SseEmitter extends ResponseBodyEmitter {
 
 		@Override
 		public SseEventBuilder comment(String comment) {
-			append(":").append(comment).append("\n");
+			append(":");
+			appendEscaped(comment, "\n:");
+			append("\n");
 			return this;
 		}
 
@@ -232,16 +236,63 @@ public class SseEmitter extends ResponseBodyEmitter {
 		@Override
 		public SseEventBuilder data(Object object, @Nullable MediaType mediaType) {
 			append("data:");
-			saveAppendedText();
-			this.dataToSend.add(new DataWithMediaType(object, mediaType));
+			saveAppendedText(TEXT_PLAIN);
+			if (object instanceof String) {
+				writeStringData((String) object, mediaType);
+			}
+			else {
+				this.dataToSend.add(new DataWithMediaType(object, mediaType));
+			}
 			append("\n");
 			return this;
 		}
 
-		SseEventBuilderImpl append(String text) {
-			if (this.sb == null) {
-				this.sb = new StringBuilder();
+		private static void checkEvent(@Nullable String content) {
+			if (content != null) {
+				Assert.isTrue(content.indexOf('\n') == -1 && content.indexOf('\r') == -1,
+						"illegal character '\\n' or '\\r' in event content");
 			}
+		}
+
+		private void writeStringData(String input, @Nullable MediaType mediaType) {
+			if (input.indexOf('\n') == -1 && input.indexOf('\r') == -1) {
+				this.dataToSend.add(new DataWithMediaType(input, mediaType));
+			}
+			else {
+				appendEscaped(input, "\ndata:");
+				saveAppendedText(mediaType);
+			}
+		}
+
+		private void appendEscaped(@Nullable String input, String replacement) {
+			if (input == null) {
+				// Retain the lenient rendering of a null value as "null"
+				append(String.valueOf(input));
+			}
+			else if (input.indexOf('\n') == -1 && input.indexOf('\r') == -1) {
+				append(input);
+			}
+			else {
+				int length = input.length();
+				for (int i = 0; i < length; i++) {
+					char c = input.charAt(i);
+					if (c == '\r') {
+						if (i + 1 < length && input.charAt(i + 1) == '\n') {
+							i++;
+						}
+						append(replacement);
+					}
+					else if (c == '\n') {
+						append(replacement);
+					}
+					else {
+						this.sb.append(c);
+					}
+				}
+			}
+		}
+
+		SseEventBuilderImpl append(String text) {
 			this.sb.append(text);
 			return this;
 		}
@@ -252,14 +303,14 @@ public class SseEmitter extends ResponseBodyEmitter {
 				return Collections.emptySet();
 			}
 			append("\n");
-			saveAppendedText();
+			saveAppendedText(TEXT_PLAIN);
 			return this.dataToSend;
 		}
 
-		private void saveAppendedText() {
-			if (this.sb != null) {
-				this.dataToSend.add(new DataWithMediaType(this.sb.toString(), TEXT_PLAIN));
-				this.sb = null;
+		private void saveAppendedText(@Nullable MediaType mediaType) {
+			if (StringUtils.hasLength(this.sb)) {
+				this.dataToSend.add(new DataWithMediaType(this.sb.toString(), mediaType));
+				this.sb.setLength(0);
 			}
 		}
 	}
