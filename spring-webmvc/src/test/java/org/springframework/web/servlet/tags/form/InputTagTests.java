@@ -295,6 +295,45 @@ public class InputTagTests extends AbstractFormTagTests {
 	}
 
 	@Test
+	public void withErrorsAndHtmlEscaping() throws Exception {
+		this.tag.setPath("name");
+		this.tag.setCssClass("\"good\"");
+		this.tag.setCssErrorClass("\"bad\"");
+
+		BeanPropertyBindingResult errors = new BeanPropertyBindingResult(this.rob, COMMAND_NAME);
+		errors.rejectValue("name", "some.code", "Default Message");
+		errors.rejectValue("name", "too.short", "Too Short");
+		exposeBindingResult(errors);
+
+		assertEquals(Tag.SKIP_BODY, this.tag.doStartTag());
+
+		String output = getOutput();
+		assertTagOpened(output);
+		assertTagClosed(output);
+
+		assertContainsAttribute(output, "type", getType());
+		assertValueAttribute(output, "Rob");
+		assertContainsAttribute(output, "class", "&quot;bad&quot;");
+	}
+
+	@Test
+	public void withCssClassAndStyleHtmlEscaping() throws Exception {
+		this.tag.setPath("name");
+		this.tag.setCssClass("\"><script>alert('class')</script>");
+		this.tag.setCssStyle("\"><script>alert('style')</script>");
+
+		assertEquals(Tag.SKIP_BODY, this.tag.doStartTag());
+
+		String output = getOutput();
+		assertTagOpened(output);
+		assertTagClosed(output);
+
+		assertContainsAttribute(output, "class", "&quot;&gt;&lt;script&gt;alert(&#39;class&#39;)&lt;/script&gt;");
+		assertContainsAttribute(output, "style", "&quot;&gt;&lt;script&gt;alert(&#39;style&#39;)&lt;/script&gt;");
+		assertFalse(output.contains("<script>"));
+	}
+
+	@Test
 	public void disabledFalse() throws Exception {
 		this.tag.setPath("name");
 		this.tag.setDisabled(false);
